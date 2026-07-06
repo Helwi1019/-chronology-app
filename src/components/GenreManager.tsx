@@ -5,6 +5,7 @@ interface GenreManagerProps {
   genres: Genre[]
   onAdd: (name: string, color: string) => void
   onRemove: (id: string) => void
+  onMove: (id: string, direction: 'up' | 'down') => void
   eventCountByGenre: (id: string) => number
   onReassignEvents: (fromGenreId: string, toGenreId: string) => void
   defaultGenreId: string
@@ -25,6 +26,7 @@ export function GenreManager({
   genres,
   onAdd,
   onRemove,
+  onMove,
   eventCountByGenre,
   onReassignEvents,
   defaultGenreId,
@@ -90,9 +92,30 @@ export function GenreManager({
           ジャンルを追加
         </button>
       </form>
+      <p className="genre-order-hint">↑↓ で年表の左→右の並び順を変更</p>
       <ul className="genre-list">
-        {genres.map((genre) => (
+        {genres.map((genre, index) => (
           <li key={genre.id} className="genre-item">
+            <div className="genre-move-btns">
+              <button
+                type="button"
+                className="genre-move-btn"
+                onClick={() => onMove(genre.id, 'up')}
+                disabled={index === 0}
+                aria-label={`「${genre.name}」を上へ`}
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                className="genre-move-btn"
+                onClick={() => onMove(genre.id, 'down')}
+                disabled={index === genres.length - 1}
+                aria-label={`「${genre.name}」を下へ`}
+              >
+                ↓
+              </button>
+            </div>
             <span className="genre-swatch" style={{ background: genre.color }} />
             <span className="genre-name">{genre.name}</span>
             {genre.id !== defaultGenreId && (

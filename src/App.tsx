@@ -19,7 +19,7 @@ function App() {
 
   const isShared = Boolean(shareCode && isSupabaseConfigured())
 
-  const { genres: localGenres, addGenre: localAddGenre, removeGenre: localRemoveGenre, getGenre: localGetGenre, defaultGenreId: localDefaultGenreId } = useGenres()
+  const { genres: localGenres, addGenre: localAddGenre, removeGenre: localRemoveGenre, reorderGenres: localReorderGenres, moveGenre: localMoveGenre, getGenre: localGetGenre, defaultGenreId: localDefaultGenreId } = useGenres()
   const local = useChronologies(localDefaultGenreId)
   const shared = useSharedTimeline(isShared ? shareCode : null)
 
@@ -154,6 +154,7 @@ function App() {
             genres={genres}
             onAdd={isShared ? shared.addGenre : localAddGenre}
             onRemove={isShared ? shared.removeGenre : localRemoveGenre}
+            onMove={isShared ? shared.moveGenre : localMoveGenre}
             eventCountByGenre={isShared ? shared.countByGenre : local.countByGenre}
             onReassignEvents={isShared ? shared.reassignGenre : local.reassignGenre}
             defaultGenreId={defaultGenreId}
@@ -176,6 +177,7 @@ function App() {
             getGenre={getGenre}
             onRemove={isShared ? shared.removeEvent : local.removeEvent}
             onUpdate={isShared ? shared.updateEvent : local.updateEvent}
+            onReorderGenres={isShared ? shared.reorderGenres : localReorderGenres}
           />
         </section>
       </main>

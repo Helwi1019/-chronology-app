@@ -158,6 +158,30 @@ export function useSharedTimeline(shareCode: string | null) {
     return true
   }
 
+  const reorderGenres = (fromId: string, toId: string) => {
+    updateState((prev) => {
+      const fromIdx = prev.genres.findIndex((g) => g.id === fromId)
+      const toIdx = prev.genres.findIndex((g) => g.id === toId)
+      if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return prev
+      const genres = [...prev.genres]
+      const [item] = genres.splice(fromIdx, 1)
+      genres.splice(toIdx, 0, item)
+      return { ...prev, genres }
+    })
+  }
+
+  const moveGenre = (id: string, direction: 'up' | 'down') => {
+    updateState((prev) => {
+      const idx = prev.genres.findIndex((g) => g.id === id)
+      if (idx < 0) return prev
+      const newIdx = direction === 'up' ? idx - 1 : idx + 1
+      if (newIdx < 0 || newIdx >= prev.genres.length) return prev
+      const genres = [...prev.genres]
+      ;[genres[idx], genres[newIdx]] = [genres[newIdx], genres[idx]]
+      return { ...prev, genres }
+    })
+  }
+
   const getGenre = (id: string) => {
     return state?.genres.find((g) => g.id === id) ?? state?.genres[0]!
   }
@@ -229,6 +253,8 @@ export function useSharedTimeline(shareCode: string | null) {
     getGenre,
     addGenre,
     removeGenre,
+    reorderGenres,
+    moveGenre,
     reassignGenre,
     addEvent,
     removeEvent,

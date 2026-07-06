@@ -32,6 +32,7 @@ interface TimelineProps {
   getGenre: (id: string) => Genre
   onRemove: (id: string) => void
   onUpdate: (id: string, input: Omit<TimelineEvent, 'id'>) => void
+  onReorderGenres: (fromId: string, toId: string) => void
 }
 
 function clampZoom(value: number): number {
@@ -47,34 +48,39 @@ export function Timeline({
   getGenre,
   onRemove,
   onUpdate,
+  onReorderGenres,
 }: TimelineProps) {
   const range: YearRange = { yearStart, yearEnd }
   const [zoomY, setZoomY] = useState(ZOOM_DEFAULT)
   const [zoomX, setZoomX] = useState(ZOOM_DEFAULT)
-  const [enabledGenreIds, setEnabledGenreIds] = useState<Set<string>>(new Set())
+  const [disabledGenreIds, setDisabledGenreIds] = useState<Set<string>>(() => new Set())
+  const [dragGenreId, setDragGenreId] = useState<string | null>(null)
   const [detailEvent, setDetailEvent] = useState<TimelineEvent | null>(null)
   const [editingEvent, setEditingEvent] = useState<TimelineEvent | null>(null)
 
-  const usedGenreIds = useMemo(
-    () => [...new Set(events.map((e) => e.genreId))],
+  const usedGenreIdSet = useMemo(
+    () => new Set(events.map((e) => e.genreId)),
     [events],
   )
 
   const usedGenres = useMemo(
-    () => usedGenreIds.map((id) => getGenre(id)).sort((a, b) => a.name.localeCompare(b.name, 'ja')),
-    [usedGenreIds, getGenre],
+    () => genres.filter((g) => usedGenreIdSet.has(g.id)),
+    [genres, usedGenreIdSet],
   )
 
   useEffect(() => {
-    setEnabledGenreIds(new Set(usedGenreIds))
-  }, [usedGenreIds])
+    setDisabledGenreIds((prev) => {
+      const next = new Set([...prev].filter((id) => usedGenreIdSet.has(id)))
+      return next.size === prev.size ? prev : next
+    })
+  }, [usedGenreIdSet])
 
   const allGenresEnabled =
-    usedGenres.length > 0 && usedGenres.every((g) => enabledGenreIds.has(g.id))
+    usedGenres.length > 0 && usedGenres.every((g) => !disabledGenreIds.has(g.id))
 
   const visibleGenres = useMemo(
-    () => usedGenres.filter((g) => enabledGenreIds.has(g.id)),
-    [usedGenres, enabledGenreIds],
+    () => usedGenres.filter((g) => !disabledGenreIds.has(g.id)),
+    [usedGenres, disabledGenreIds],
   )
 
   const genreRowMap = useMemo(
@@ -83,10 +89,10 @@ export function Timeline({
   )
 
   const filteredEvents = useMemo(() => {
-    if (enabledGenreIds.size === 0) return []
+    if (visibleGenres.length === 0) return []
     if (allGenresEnabled) return events
-    return events.filter((e) => enabledGenreIds.has(e.genreId))
-  }, [events, enabledGenreIds, allGenresEnabled])
+    return events.filter((e) => !disabledGenreIds.has(e.genreId))
+  }, [events, disabledGenreIds, allGenresEnabled, visibleGenres.length])
 
   const visibleGenreIds = useMemo(() => visibleGenres.map((g) => g.id), [visibleGenres])
 
@@ -107,16 +113,27 @@ export function Timeline({
   const timelineTicks = getTimelineTicks(range, zoomY)
 
   const selectAllGenres = () => {
-    setEnabledGenreIds(new Set(usedGenres.map((g) => g.id)))
+    setDisabledGenreIds(new Set())
   }
 
   const toggleGenre = (genreId: string) => {
-    setEnabledGenreIds((prev) => {
+    setDisabledGenreIds((prev) => {
       const next = new Set(prev)
       if (next.has(genreId)) next.delete(genreId)
       else next.add(genreId)
       return next
     })
+  }
+
+  const handleGenreDragStart = (genreId: string) => {
+    setDragGenreId(genreId)
+  }
+
+  const handleGenreDrop = (targetGenreId: string) => {
+    if (dragGenreId && dragGenreId !== targetGenreId) {
+      onReorderGenres(dragGenreId, targetGenreId)
+    }
+    setDragGenreId(null)
   }
 
   const zoomReset = () => {
@@ -206,7 +223,7 @@ export function Timeline({
             </button>
             {usedGenres.map((genre) => {
               const count = events.filter((e) => e.genreId === genre.id).length
-              const isOn = enabledGenreIds.has(genre.id)
+              const isOn = !disabledGenreIds.has(genre.id)
               return (
                 <button
                   key={genre.id}
@@ -230,7 +247,7 @@ export function Timeline({
           <p>まだ作品がありません</p>
           <p className="timeline-empty-hint">左のフォームから作品を追加してください</p>
         </div>
-      ) : enabledGenreIds.size === 0 ? (
+      ) : visibleGenres.length === 0 ? (
         <div className="timeline-empty">
           <p>表示するジャンルを選択してください</p>
         </div>
@@ -248,13 +265,20 @@ export function Timeline({
                 return (
                   <div key={genre.id}>
                     <div
-                      className="genre-column-header"
+                      className={`genre-column-header${dragGenreId === genre.id ? ' dragging' : ''}`}
                       style={{
                         left: `${left}px`,
                         width: `${colWidth}px`,
                         '--genre-color': genre.color,
                       } as CSSProperties}
+                      draggable
+                      onDragStart={() => handleGenreDragStart(genre.id)}
+                      onDragEnd={() => setDragGenreId(null)}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={() => handleGenreDrop(genre.id)}
+                      title="ドラッグで並び替え"
                     >
+                      <span className="genre-drag-handle" aria-hidden>⋮⋮</span>
                       <span className="genre-swatch" style={{ background: genre.color }} />
                       <span className="genre-column-name">{genre.name}</span>
                     </div>
